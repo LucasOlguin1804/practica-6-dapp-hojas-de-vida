@@ -1,0 +1,10 @@
+[
+  { "ci": "1000001", "password": "demo123", "nombres": "Ana", "primer_apellido": "Postulante", "segundo_apellido": "Demo", "fecha_nacimiento": "1995-03-14", "email": "ana.postulante@demo.bo" },
+  { "ci": "1000002", "password": "demo123", "nombres": "Bruno", "primer_apellido": "Garante", "segundo_apellido": "Uno", "fecha_nacimiento": "1988-07-02", "email": "bruno.garante@demo.bo" },
+  { "ci": "1000003", "password": "demo123", "nombres": "Carla", "primer_apellido": "Garante", "segundo_apellido": "Dos", "fecha_nacimiento": "1990-11-21", "email": "carla.garante@demo.bo" },
+  { "ci": "1000004", "password": "demo123", "nombres": "Diego", "primer_apellido": "Garante", "segundo_apellido": "Tres", "fecha_nacimiento": "1985-01-30", "email": "diego.garante@demo.bo" },
+  { "ci": "1000005", "password": "demo123", "nombres": "Elena", "primer_apellido": "Contratante", "segundo_apellido": "Demo", "fecha_nacimiento": "1980-09-09", "email": "elena.contratante@demo.bo" },
+  { "ci": "1000006", "password": "demo123", "nombres": "Fernando", "primer_apellido": "Árbitro", "segundo_apellido": "Demo", "fecha_nacimiento": "1978-05-17", "email": "fernando.arbitro@demo.bo" },
+  { "ci": "1000007", "password": "demo123", "nombres": "Gabriela", "primer_apellido": "Garante", "segundo_apellido": "Extra", "fecha_nacimiento": "1992-12-05", "email": "gabriela.garante@demo.bo" },
+  { "ci": "1000008", "password": "demo123", "nombres": "Hugo", "primer_apellido": "Intruso", "segundo_apellido": "Demo", "fecha_nacimiento": "1999-06-25", "email": "hugo.intruso@demo.bo" }
+]

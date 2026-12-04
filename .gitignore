@@ -1,0 +1,11 @@
+node_modules/
+.env
+contracts/artifacts/
+contracts/cache/
+contracts/coverage/
+contracts/coverage.json
+contracts/typechain-types/
+backend/data/
+frontend/dist/
+deployments/localhost.json
+.playwright-mcp/

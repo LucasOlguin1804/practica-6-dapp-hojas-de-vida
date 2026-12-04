@@ -1,0 +1,15 @@
+{
+  "name": "practica-6-hojas-de-vida",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DApp de Hojas de Vida con garantias en ETH (Sistemas Distribuidos, UNIVALLE)",
+  "scripts": {
+    "nodo": "npm --prefix contracts run nodo",
+    "deploy:local": "npm --prefix contracts run deploy:local",
+    "test:contracts": "npm --prefix contracts run test",
+    "test:backend": "npm --prefix backend run test",
+    "backend": "npm --prefix backend run dev",
+    "frontend": "npm --prefix frontend run dev",
+    "demo:reset": "node -e \"const fs=require('fs');for(const f of fs.readdirSync('backend/data'))fs.rmSync('backend/data/'+f,{recursive:true,force:true});console.log('backend/data limpio')\""
+  }
+}
