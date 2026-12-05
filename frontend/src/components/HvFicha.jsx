@@ -1,3 +1,4 @@
+import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, mensajeError } from '../api.js'
 import { Alerta, Dato } from './ui.jsx'
@@ -34,7 +35,7 @@ export function DocumentoItem({ doc, onQuitar }) {
       {onQuitar && <button type="button" className="btn btn-sm btn-sec" onClick={onQuitar}>Quitar</button>}
       {res?.ok === true && (
         <div className="integridad ok" data-testid="documento-verificado">
-          <b>verificado</b>: el SHA-256 calculado en tu navegador coincide con el registrado en la hoja de vida.{' '}
+          <b className="integridad-titulo"><ShieldCheck size={18} />verificado</b>: el SHA-256 calculado en tu navegador coincide con el registrado en la hoja de vida.{' '}
           <a href={res.url} download={doc.nombre} target="_blank" rel="noreferrer">Abrir / guardar archivo</a>
         </div>
       )}

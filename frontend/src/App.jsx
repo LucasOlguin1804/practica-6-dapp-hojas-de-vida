@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Menu, X, Wallet, UserRound, LogOut, FileCheck2 } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from './AppContext.jsx'
 import { cuentaDevPorDireccion } from './wallet.js'
@@ -60,6 +62,7 @@ function Banner() {
 function Barra() {
   const { usuario, wallet, noLeidas, cerrarSesion } = useApp()
   const nav = useNavigate()
+  const [abierto, setAbierto] = useState(false)
   const salir = () => {
     cerrarSesion()
     nav('/login')
@@ -75,22 +78,32 @@ function Barra() {
   }
   return (
     <header className="barra">
-      <Link to="/" className="marca">Hojas de Vida <span>on-chain</span></Link>
-      <nav>
-        {links.map(([to, txt]) => (
-          <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'activo' : '')}>
-            {txt}
-            {to === '/notificaciones' && noLeidas > 0 && <span className="contador" data-testid="contador-notis">{noLeidas}</span>}
-          </NavLink>
-        ))}
-      </nav>
+      <Link to="/" className="marca" onClick={() => setAbierto(false)}>
+        <span className="marca-logo"><FileCheck2 size={18} /></span>
+        <span>Hojas de Vida <span className="marca-sub">on-chain</span></span>
+      </Link>
       {usuario && (
-        <div className="barra-usuario">
-          {wallet && <span className="chip" title={wallet.address}>{wallet.etiqueta} · {acortar(wallet.address)}</span>}
-          <span className="chip chip-user">{usuario.nombres}{rol ? ` · ${rol}` : ''}</span>
-          <button className="btn btn-sm btn-sec" onClick={salir}>Salir</button>
-        </div>
+        <button type="button" className="menu-toggle" aria-label="Abrir menú" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
+          {abierto ? <X size={20} /> : <Menu size={20} />}
+        </button>
       )}
+      <div className={`barra-panel${abierto ? ' abierto' : ''}`} onClick={() => setAbierto(false)}>
+        <nav>
+          {links.map(([to, txt]) => (
+            <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'activo' : '')}>
+              {txt}
+              {to === '/notificaciones' && noLeidas > 0 && <span className="contador" data-testid="contador-notis">{noLeidas}</span>}
+            </NavLink>
+          ))}
+        </nav>
+        {usuario && (
+          <div className="barra-usuario">
+            {wallet && <span className="chip" title={wallet.address}><Wallet size={13} /> {wallet.etiqueta} · {acortar(wallet.address)}</span>}
+            <span className="chip chip-user"><UserRound size={13} /> {usuario.nombres}{rol ? ` · ${rol}` : ''}</span>
+            <button className="btn btn-sm btn-sec btn-salir" onClick={salir}><LogOut size={14} /> Salir</button>
+          </div>
+        )}
+      </div>
     </header>
   )
 }

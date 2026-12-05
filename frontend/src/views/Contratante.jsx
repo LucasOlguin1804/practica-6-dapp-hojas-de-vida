@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, mensajeError } from '../api.js'
 import { useApp } from '../AppContext.jsx'
 import { useTx, BotonTx } from '../components/TxEstado.jsx'
+import LineaTiempo from '../components/LineaTiempo.jsx'
 import { Alerta, Campo, Dato, EnlaceHistorial, EstadoBadge, Impugnar, Liquidacion, Tarjeta } from '../components/ui.jsx'
 import { FichaCampos } from '../components/HvFicha.jsx'
 import { useOnchain } from '../hooks.js'
@@ -44,6 +45,7 @@ function Detalle({ item }) {
 
   return (
     <Tarjeta titulo={`${item.nombres || 'Candidato'} — ${item.profesion || ''}`} acciones={hoja && <EstadoBadge estado={hoja.estado} />}>
+      {hoja && <LineaTiempo estado={hoja.estado} />}
       <p className="muted">
         Competencias: {(item.competencias || []).map((c) => <span key={c} className="tag">{c}</span>)}
       </p>
@@ -180,7 +182,7 @@ export default function Contratante() {
           <button className="btn" disabled={buscando}>{buscando ? 'Buscando…' : 'Buscar'}</button>
         </form>
         {error && <Alerta tipo="mal">{error}</Alerta>}
-        {res?.length === 0 && <p className="muted">Sin resultados.</p>}
+        {res?.length === 0 && <div className="vacio">Sin resultados. Prueba con otros filtros.</div>}
         {res?.length > 0 && (
           <div className="tabla-scroll"><table className="tabla">
             <thead><tr><th>Nombre</th><th>Profesión / especialidad</th><th>Competencias</th><th>Tecnologías</th><th>Exp. (años)</th><th>Cert.</th><th>Avaladas</th><th>Contrat.</th><th>Garantía (ETH)</th><th>Pretensión</th><th>Estado</th><th>Avales</th><th /></tr></thead>

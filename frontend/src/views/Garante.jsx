@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, mensajeError } from '../api.js'
 import { useApp } from '../AppContext.jsx'
 import { useTx, BotonTx } from '../components/TxEstado.jsx'
+import LineaTiempo from '../components/LineaTiempo.jsx'
 import { Alerta, Dato, EnlaceHistorial, EstadoBadge, Impugnar, Liquidacion, Tarjeta } from '../components/ui.jsx'
 import { FichaCampos } from '../components/HvFicha.jsx'
 import { useOnchain } from '../hooks.js'
@@ -49,6 +50,7 @@ function Revision({ inv, onVolver }) {
       {detalle && (
         <>
           <Tarjeta titulo={`Hoja de vida de ${c?.nombres || ''}`} acciones={hoja && <EstadoBadge estado={hoja.estado} />}>
+            {hoja && <LineaTiempo estado={hoja.estado} />}
             <p><b>{c?.profesion}</b></p>
             <p>{c?.resumen}</p>
             <h3>Experiencia</h3>

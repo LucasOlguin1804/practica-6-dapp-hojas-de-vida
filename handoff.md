@@ -64,6 +64,13 @@ Ver tasks.md.
 - **QA:** APROBADO; 2 medias (buscador y ficha usaban la versión actual en vez de la publicada) corregidas.
 - **Pendiente:** commit y push; Sepolia (requiere RPC y ETH de prueba del usuario).
 
+### 2026-12-04 · sesión 1 (T-20: rediseño visual)
+- **Qué pasó:** coder rediseñó el frontend (sistema visual con variables CSS, fuente Inter, header sticky con menú móvil, portada con "Cómo funciona", componente LineaTiempo de estados, Copiable para hashes, TxEstado con íconos, badges por estado). Dependencia nueva: lucide-react.
+- **Pruebas:** frontend build OK.
+- **Navegador (chairman):** portada, perfil y postulante revisados; línea de tiempo correcta con HV publicada (GarantiaDepositada); móvil 375 px sin desborde horizontal; sin errores de consola propios. Detalle: a ~800 px el último paso de la línea de tiempo requiere scroll horizontal.
+- **QA:** APROBADO (7 hallazgos bajos: contraste del anillo de foco, aria del menú, estado desconocido en timeline, timer de Copiable, reduced-motion, fuente externa, textos de estados vacíos).
+- **Pendiente:** Sepolia (el usuario debe completar SEPOLIA_RPC_URL y DEPLOYER_PRIVATE_KEY en contracts/.env); reiniciar demo en limpio antes de grabar.
+
 ## 6. Pendientes y preguntas abiertas
 - Resuelto: entrega 2026-12-05; React + node:sqlite; IdP simulado; árbitro único; X = 0,3 ETH local.
 - [ ] Commit inicial (lo decide el usuario).

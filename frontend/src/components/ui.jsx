@@ -28,7 +28,7 @@ const COLOR_ESTADO = {
 }
 export function EstadoBadge({ estado }) {
   const n = typeof estado === 'string' ? estado : estadoNombre(estado)
-  return <span className={`badge badge-${COLOR_ESTADO[n] || 'gris'}`}>{n}</span>
+  return <span className={`badge badge-${COLOR_ESTADO[n] || 'gris'}`}><span className="badge-punto" />{n}</span>
 }
 
 export function Campo({ etiqueta, children }) {
@@ -41,6 +41,8 @@ export function Campo({ etiqueta, children }) {
 }
 
 export const Cargando = ({ texto = 'Cargando…' }) => <p className="muted">{texto}</p>
+
+export const Vacio = ({ children }) => <div className="vacio">{children}</div>
 
 // Acciones de liquidación comunes: liberar garantías / ejecutar penalización.
 export function Liquidacion({ onchainId, alTerminar }) {

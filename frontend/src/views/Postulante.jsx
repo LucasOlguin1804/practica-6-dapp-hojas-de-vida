@@ -1,3 +1,6 @@
+import LineaTiempo from '../components/LineaTiempo.jsx'
+import Copiable from '../components/Copiable.jsx'
+import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, mensajeError } from '../api.js'
 import { useApp } from '../AppContext.jsx'
@@ -204,7 +207,7 @@ function Integridad({ hvId, hoja, detalle }) {
       {res?.error && <Alerta tipo="mal">{res.error}</Alerta>}
       {res?.local && (
         <div className={`integridad ${res.ok ? 'ok' : 'mal'}`} data-testid="integridad">
-          <b>{res.ok ? 'Integridad verificada: el contenido coincide con el hash en cadena' : 'NO coincide: el contenido guardado difiere del hash publicado en cadena'}</b>
+          <b className="integridad-titulo">{res.ok ? <ShieldCheck size={20} /> : <ShieldAlert size={20} />}{res.ok ? 'Integridad verificada: el contenido coincide con el hash en cadena' : 'NO coincide: el contenido guardado difiere del hash publicado en cadena'}</b>
           <div className="pequeno">SHA-256 calculado en tu navegador: <code>{res.local}</code></div>
           <div className="pequeno">hashDocumento en cadena: <code>{res.cadena}</code></div>
         </div>
@@ -298,7 +301,7 @@ function Publicacion({ hvId, detalle, recargarDetalle, sucio }) {
       <Tarjeta titulo="Publicación en blockchain" acciones={hoja && <EstadoBadge estado={hoja.estado} />}>
         <dl className="datos">
           <Dato k="Versión local">{detalle.versionActual}</Dato>
-          <Dato k="Hash local"><code title={detalle.hashActual}>{acortar(detalle.hashActual, 10, 8)}</code></Dato>
+          <Dato k="Hash local"><Copiable valor={detalle.hashActual} a={10} b={8} /></Dato>
           <Dato k="ID en cadena">{oid ?? 'sin publicar'}</Dato>
         </dl>
         <TxEstado tx={txReg} />
@@ -327,6 +330,7 @@ function Publicacion({ hvId, detalle, recargarDetalle, sucio }) {
 
         {hoja && (
           <>
+            <LineaTiempo estado={hoja.estado} />
             <dl className="datos">
               <Dato k="Estado en cadena"><EstadoBadge estado={hoja.estado} /></Dato>
               <Dato k="Versión en cadena">{hoja.version}</Dato>
@@ -358,7 +362,7 @@ function Publicacion({ hvId, detalle, recargarDetalle, sucio }) {
           </Tarjeta>
 
           <Tarjeta titulo="Garantes y avales">
-            {avales.length === 0 && <p className="muted">Aún no hay garantes invitados.</p>}
+            {avales.length === 0 && <div className="vacio">Aún no hay garantes invitados.</div>}
             {avales.length > 0 && (
               <table className="tabla">
                 <thead><tr><th>Garante</th><th>Certificó</th><th>Aval depositado</th><th>Versión</th><th>Monto</th></tr></thead>

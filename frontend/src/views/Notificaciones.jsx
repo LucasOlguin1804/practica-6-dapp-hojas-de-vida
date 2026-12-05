@@ -39,7 +39,7 @@ export default function Notificaciones() {
       {error && <Alerta tipo="mal">{error}</Alerta>}
       <Tarjeta>
         {lista === null && <p className="muted">Cargando…</p>}
-        {lista?.length === 0 && <p className="muted">No tienes notificaciones.</p>}
+        {lista?.length === 0 && <div className="vacio">No tienes notificaciones por ahora. Cuando haya novedades sobre tus hojas de vida aparecerán aquí.</div>}
         <ul className="lista">
           {lista?.map((n) => (
             <li key={n.id} className={n.leida ? 'leida' : 'no-leida'}>

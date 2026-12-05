@@ -41,7 +41,7 @@ function Controversia({ item, alTerminar }) {
       )}
       <h3>Evidencia (hash)</h3>
       {evidencias === null && <p className="muted">Cargando…</p>}
-      {evidencias?.length === 0 && <p className="muted">Sin evidencia indexada.</p>}
+      {evidencias?.length === 0 && <div className="vacio">Sin evidencia indexada.</div>}
       {evidencias?.map((ev, i) => <pre key={i} className="pre">{txt(ev)}</pre>)}
       <div className="fila-acciones">
         <div>
