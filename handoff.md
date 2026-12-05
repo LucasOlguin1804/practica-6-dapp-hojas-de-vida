@@ -71,6 +71,12 @@ Ver tasks.md.
 - **QA:** APROBADO (7 hallazgos bajos: contraste del anillo de foco, aria del menú, estado desconocido en timeline, timer de Copiable, reduced-motion, fuente externa, textos de estados vacíos).
 - **Pendiente:** Sepolia (el usuario debe completar SEPOLIA_RPC_URL y DEPLOYER_PRIVATE_KEY en contracts/.env); reiniciar demo en limpio antes de grabar.
 
+### 2026-12-04 · sesión 1 (despliegue en Sepolia)
+- **Contrato:** `0x8F208cc410564Fe0b19D4A913cd7894Ec3c08F20` (Sepolia, bloque 12273530). Artefacto en `deployments/sepolia.json`.
+- **Parámetros:** árbitro y verificador = cuenta de prueba del usuario `0x92DBe310DF613544bD6005f5F8d5c2537B8Be589`; fondo de compensación = `0xd80073c6a1f05fDfd3E5389ac6C2962A48cE4Fd3` (clave generada y guardada en contracts/.env); X = 0,003 ETH; plazo avales 3600 s; ventana impugnación 600 s.
+- **Evidencias (tx):** deploy 0x9a3ed4c2…e6a9; registrarIdentidad 0x932d522a…4ff9; registrarHojaVida 0x6dccecac…8b04; depositarGarantia 0x7ac47fc6…007a; cancelarHojaVida 0xf9ab2936…6a1c; retirarFondos 0xb3b7570b…a7d (garantía devuelta).
+- **Costo:** deploy 0,0231 ETH de prueba (Hardhat usó ~1 gwei aunque la red estaba en ~0,001 gwei; la estimación previa del chairman subestimó); transacciones de evidencia 0,0000009 ETH. Saldo restante 0,0269 ETH. Si se redespliega: fijar gasPrice/maxPriorityFeePerGas bajo en hardhat.config.js.
+
 ## 6. Pendientes y preguntas abiertas
 - Resuelto: entrega 2026-12-05; React + node:sqlite; IdP simulado; árbitro único; X = 0,3 ETH local.
 - [ ] Commit inicial (lo decide el usuario).
