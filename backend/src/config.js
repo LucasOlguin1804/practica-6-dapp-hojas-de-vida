@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +40,10 @@ export function cargarConfig(env = process.env) {
     rpcUrls: e('RPC_URLS', 'http://127.0.0.1:8545,http://localhost:8545')
       .split(',').map((s) => s.trim()).filter(Boolean),
     chainId,
+    // Archivos de respaldo (off-chain). Con BD en memoria (pruebas) se usa un directorio temporal propio.
+    documentosDir: e('DOCUMENTOS_DIR') ? resolver(e('DOCUMENTOS_DIR'))
+      : dbPath === ':memory:' ? path.join(os.tmpdir(), `hv-documentos-${crypto.randomBytes(6).toString('hex')}`)
+        : path.resolve(RAIZ_BACKEND, 'data', 'documentos'),
     deploymentFile: resolver(e('DEPLOYMENT_FILE', '../deployments/localhost.json')),
     verifierPrivateKey: e('VERIFIER_PRIVATE_KEY', '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80'),
     confirmations: Number(e('CONFIRMATIONS', '2')),

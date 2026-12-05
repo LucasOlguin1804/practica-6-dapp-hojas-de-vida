@@ -105,11 +105,27 @@ CREATE TABLE IF NOT EXISTS hv_onchain (
   contratante TEXT,
   bloque INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS documentos (
+  sha256 TEXT NOT NULL,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+  nombre TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  tamano INTEGER NOT NULL,
+  creado_en TEXT NOT NULL,
+  PRIMARY KEY (sha256, usuario_id)
+);
 CREATE TABLE IF NOT EXISTS indexer_estado (
   clave TEXT PRIMARY KEY,
   valor TEXT
 );
 `;
+
+// Migraciones idempotentes para BD creadas con versiones anteriores del esquema.
+function migrar(db) {
+  const cols = db.prepare('PRAGMA table_info(hv_onchain)').all().map((c) => c.name);
+  // Depósito del postulante + avales en custodia (wei), leído del contrato por el indexador.
+  if (!cols.includes('garantia_wei')) db.exec("ALTER TABLE hv_onchain ADD COLUMN garantia_wei TEXT NOT NULL DEFAULT '0'");
+}
 
 // Abre (o crea) la BD y asegura el esquema de forma idempotente.
 export function abrirDb(ruta = ':memory:') {
@@ -118,6 +134,7 @@ export function abrirDb(ruta = ':memory:') {
   if (ruta !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(ESQUEMA);
+  migrar(db);
   return db;
 }
 

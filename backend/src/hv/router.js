@@ -5,7 +5,7 @@ import { auditar } from '../auditoria/servicio.js';
 import { notificar } from '../notificaciones/servicio.js';
 import { canonicalizar, sha256Hex, hashCompetencias as hashComps, ordenarCompetencias } from './canonico.js';
 import {
-  validarContenido, obtenerHv, versionActual, exigirAcceso, esGaranteInvitado, detalleHv, resumenHv,
+  validarContenido, exigirDocumentosSubidos, obtenerHv, versionActual, exigirAcceso, esGaranteInvitado, detalleHv, resumenHv,
   mensajeDeclaracion, verificarFirma,
 } from './servicio.js';
 
@@ -22,6 +22,7 @@ export function crearHvRouter({ db, requiereSesion }) {
 
   r.post('/hv', asyncH(async (req, res) => {
     const contenido = validarContenido(req.body?.contenido);
+    exigirDocumentosSubidos(db, contenido, req.usuario.id);
     const canonico = canonicalizar(contenido);
     const hash = sha256Hex(canonico);
     const t = ahora();
@@ -39,6 +40,7 @@ export function crearHvRouter({ db, requiereSesion }) {
     const hv = obtenerHv(db, req.params.id);
     if (hv.usuario_id !== req.usuario.id) throw new ApiError(403, 'NO_AUTORIZADO', 'Solo el dueño puede modificar la hoja de vida');
     const contenido = validarContenido(req.body?.contenido);
+    exigirDocumentosSubidos(db, contenido, req.usuario.id);
     const canonico = canonicalizar(contenido);
     const actual = versionActual(db, hv);
     if (actual.contenido_canonico === canonico) return res.status(200).json(detalleHv(db, hv)); // sin cambios

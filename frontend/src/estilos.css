@@ -144,3 +144,6 @@ textarea { resize: vertical; }
 .login-card { background: #fff; border: 1px solid var(--borde); border-radius: 16px; padding: 2.5rem 2.2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(20, 27, 52, 0.08); }
 .login-card h1 { font-size: 1.5rem; }
 .logo { width: 56px; height: 56px; margin: 0 auto 1rem; background: linear-gradient(135deg, #3b4ed8, #7b8cff); color: #fff; font-weight: 800; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+
+.tabla-scroll { overflow-x: auto; }
+.documento { margin-bottom: 0.5rem; }

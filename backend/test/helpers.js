@@ -81,3 +81,18 @@ export const contenidoEjemplo = (extra = {}) => ({
   competencias: ['Node.js', 'Solidity', 'SQL'],
   ...extra,
 });
+
+// Contenido con todos los campos de 6.2 (T-19).
+export const contenidoCompleto = (extra = {}) => contenidoEjemplo({
+  especialidad: 'Blockchain',
+  conocimientosTecnicos: ['Solidity', 'React'],
+  certificaciones: [{ nombre: 'Certified Ethereum Developer', institucion: 'Ethereum Foundation', anio: 2023 }],
+  pretensionSalarial: { monto: 9000, moneda: 'BOB' },
+  documentos: [],
+  ...extra,
+});
+
+// Archivos mínimos válidos por tipo (firma binaria correcta).
+export const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('contenido-png')]);
+export const PDF = Buffer.from('%PDF-1.4\n%contenido de prueba\n%%EOF');
+export const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('contenido-jpg')]);

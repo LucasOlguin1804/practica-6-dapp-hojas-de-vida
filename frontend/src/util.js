@@ -31,6 +31,11 @@ export const contenidoVacio = (nombres = '') => ({
   experiencia: [],
   educacion: [],
   competencias: [],
+  especialidad: '',
+  conocimientosTecnicos: [],
+  certificaciones: [],
+  pretensionSalarial: { monto: '', moneda: 'BOB' },
+  documentos: [],
 })
 
 export function normalizarContenido(c) {
@@ -41,6 +46,15 @@ export function normalizarContenido(c) {
     experiencia: (c?.experiencia || []).map((x) => ({ cargo: '', empresa: '', desde: '', hasta: '', descripcion: '', ...x })),
     educacion: (c?.educacion || []).map((x) => ({ titulo: '', institucion: '', ...x, anio: String(x?.anio ?? '') })),
     competencias: [...(c?.competencias || [])],
+    // Campos de T-19: una HV anterior no los trae y se lee como vacía.
+    especialidad: c?.especialidad || '',
+    conocimientosTecnicos: [...(c?.conocimientosTecnicos || [])],
+    certificaciones: (c?.certificaciones || []).map((x) => ({ nombre: '', institucion: '', ...x, anio: String(x?.anio ?? '') })),
+    pretensionSalarial: {
+      monto: c?.pretensionSalarial?.monto ? String(c.pretensionSalarial.monto) : '',
+      moneda: c?.pretensionSalarial?.moneda || 'BOB',
+    },
+    documentos: (c?.documentos || []).map((d) => ({ nombre: d.nombre, tipo: d.tipo, sha256: d.sha256 })),
   }
 }
 
@@ -53,5 +67,21 @@ export function contenidoParaEnviar(c) {
       .filter((x) => x.titulo.trim() || x.institucion.trim())
       .map((x) => ({ ...x, anio: /^\d+$/.test(x.anio) ? Number(x.anio) : x.anio })),
     competencias: c.competencias.map((s) => s.trim()).filter(Boolean),
+    especialidad: c.especialidad.trim(),
+    conocimientosTecnicos: c.conocimientosTecnicos.map((s) => s.trim()).filter(Boolean),
+    certificaciones: c.certificaciones
+      .filter((x) => x.nombre.trim())
+      .map((x) => ({ ...x, anio: /^\d+$/.test(x.anio) ? Number(x.anio) : x.anio })),
+    pretensionSalarial: { monto: Number(c.pretensionSalarial.monto) || 0, moneda: c.pretensionSalarial.moneda },
+    documentos: c.documentos,
   }
 }
+
+// SHA-256 de bytes (hex en minúscula, sin prefijo): es el mismo valor que guarda el backend para un documento.
+export async function sha256Bytes(buffer) {
+  const buf = await crypto.subtle.digest('SHA-256', buffer)
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export const fmtPretension = (p) =>
+  p && Number(p.monto) > 0 ? `${Number(p.monto).toLocaleString()} ${p.moneda}` : '—'

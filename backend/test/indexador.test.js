@@ -86,3 +86,32 @@ test('indexador: nodo reiniciado (head < cursor) reinicia la proyeccion y deja a
   assert.equal(q(m, 'SELECT COUNT(*) n FROM hv_onchain').n, 0);
   assert.match(q(m, "SELECT valor FROM indexer_estado WHERE clave='aviso'").valor, /nodo reiniciado/);
 });
+
+test('indexador: guarda la garantía en custodia (depósito + avales) leída del contrato', async () => {
+  const m = montar({ n: 10 });
+  m.chain.contrato.obtenerHojaVida = async (id) => ({
+    id, postulante: A, hashDocumento: '0xhash', version: 1n, estado: 3n, avalesValidos: 2n, deposito: 300000000000000000n,
+    contratante: '0x0000000000000000000000000000000000000000',
+  });
+  m.chain.contrato.obtenerAvales = async () => [{ monto: 100000000000000000n }, { monto: 100000000000000000n }, { monto: 0n }];
+  await crearIndexador(m).vuelta();
+  assert.equal(q(m, 'SELECT garantia_wei g FROM hv_onchain WHERE onchain_id = 1').g, '500000000000000000');
+});
+
+test('db: la migración de garantia_wei es idempotente sobre una BD antigua', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mig-'));
+  const ruta = path.join(dir, 'viejo.db');
+  const viejo = new DatabaseSync(ruta);
+  viejo.exec("CREATE TABLE hv_onchain (onchain_id INTEGER PRIMARY KEY, postulante TEXT NOT NULL, hash_documento TEXT NOT NULL, version INTEGER NOT NULL, estado INTEGER NOT NULL, estado_nombre TEXT NOT NULL, avales_validos INTEGER NOT NULL, contratante TEXT, bloque INTEGER NOT NULL); INSERT INTO hv_onchain VALUES (1,'0xa','0xh',1,3,'Certificada',0,NULL,1);");
+  viejo.close();
+  for (let i = 0; i < 2; i++) {
+    const db = abrirDb(ruta);
+    assert.equal(db.prepare('SELECT garantia_wei g FROM hv_onchain WHERE onchain_id = 1').get().g, '0');
+    db.close();
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});

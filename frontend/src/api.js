@@ -26,6 +26,12 @@ const TEXTOS = {
   GARANTE_INVALIDO: 'No puedes invitarte a ti mismo como garante.',
   MAX_INVITADOS: 'Se alcanzó el máximo de garantes invitados (5).',
   YA_INVITADO: 'Ese garante ya fue invitado.',
+  DOCUMENTO_INEXISTENTE: 'Uno de los documentos de respaldo no está subido. Súbelo de nuevo.',
+  ARCHIVO_DEMASIADO_GRANDE: 'El archivo excede el máximo de 2 MB.',
+  TIPO_INVALIDO: 'Solo se admiten archivos PDF, PNG o JPG.',
+  TIPO_NO_COINCIDE: 'El contenido del archivo no corresponde a su extensión.',
+  SIN_ACCESO: 'No tienes permiso para ver este recurso.',
+  PARAMETRO_INVALIDO: 'Alguno de los filtros numéricos no es válido.',
 }
 
 export function mensajeError(e) {
@@ -34,7 +40,7 @@ export function mensajeError(e) {
   return e.message || String(e)
 }
 
-async function peticion(ruta, { method = 'GET', body, texto = false } = {}) {
+async function peticion(ruta, { method = 'GET', body, texto = false, binario = false } = {}) {
   const headers = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -62,6 +68,7 @@ async function peticion(ruta, { method = 'GET', body, texto = false } = {}) {
     }
     throw new ApiError(data?.error || `HTTP_${res.status}`, data?.mensaje, res.status)
   }
+  if (binario) return res.arrayBuffer()
   return texto ? res.text() : res.json()
 }
 
@@ -78,7 +85,8 @@ export const api = {
   hvCrear: (contenido) => peticion('/api/hv', { method: 'POST', body: { contenido } }),
   hvActualizar: (id, contenido) => peticion(`/api/hv/${id}`, { method: 'PUT', body: { contenido } }),
   hv: (id) => peticion(`/api/hv/${id}`),
-  hvCanonico: (id) => peticion(`/api/hv/${id}/canonico`, { texto: true }),
+  hvCanonico: (id, version) =>
+    peticion(`/api/hv/${id}/canonico${version ? `?version=${version}` : ''}`, { texto: true }),
   invitar: (id, ciGarante) =>
     peticion(`/api/hv/${id}/invitaciones`, { method: 'POST', body: { ciGarante } }),
   invitaciones: () => peticion('/api/invitaciones'),
@@ -86,13 +94,16 @@ export const api = {
     peticion(`/api/hv/${id}/declaraciones/preparar`, { method: 'POST', body: { competencias } }),
   declaracionEnviar: (id, competencias, firma) =>
     peticion(`/api/hv/${id}/declaraciones`, { method: 'POST', body: { competencias, firma } }),
-  buscar: ({ q, competencia, estado }) => {
+  buscar: (filtros) => {
     const p = new URLSearchParams()
-    if (q) p.set('q', q)
-    if (competencia) p.set('competencia', competencia)
-    if (estado) p.set('estado', estado)
+    for (const [k, v] of Object.entries(filtros || {})) {
+      if (v !== undefined && v !== null && String(v).trim() !== '') p.set(k, String(v).trim())
+    }
     return peticion(`/api/buscar?${p.toString()}`)
   },
+  documentoSubir: (nombre, tipo, contenidoBase64) =>
+    peticion('/api/documentos', { method: 'POST', body: { nombre, tipo, contenidoBase64 } }),
+  documentoDescargar: (sha256) => peticion(`/api/documentos/${sha256}`, { binario: true }),
   notificaciones: () => peticion('/api/notificaciones'),
   notificacionLeida: (id) => peticion(`/api/notificaciones/${id}/leida`, { method: 'POST' }),
   auditoria: (onchainId) => peticion(`/api/auditoria/${onchainId}`),

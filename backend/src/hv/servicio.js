@@ -3,6 +3,9 @@ import { ApiError } from '../errors.js';
 
 const NOMBRE = (v) => typeof v === 'string' && v.trim().length > 0;
 const TXT = (v) => (v === undefined || v === null ? '' : v);
+export const TIPOS_DOC = ['pdf', 'png', 'jpg'];
+const MONEDAS = ['BOB', 'USD'];
+const SHA256_RE = /^[0-9a-f]{64}$/;
 
 // Valida y normaliza `contenido` a la forma de interfaces §7 (descarta claves desconocidas).
 export function validarContenido(c) {
@@ -34,10 +37,96 @@ export function validarContenido(c) {
     return { titulo: texto(e.titulo, `educacion[${i}].titulo`), institucion: texto(e.institucion, `educacion[${i}].institucion`), anio };
   });
   if (!c.competencias.every(NOMBRE)) err('competencias debe contener textos no vacíos');
+
+  // Campos de 6.2 agregados en T-19 (opcionales: si faltan se tratan como vacíos).
+  const especialidad = texto(c.especialidad, 'especialidad');
+  const tecn = c.conocimientosTecnicos ?? [];
+  if (!Array.isArray(tecn) || !tecn.every(NOMBRE)) err('conocimientosTecnicos debe ser un arreglo de textos no vacíos');
+  const certs = c.certificaciones ?? [];
+  if (!Array.isArray(certs)) err('certificaciones debe ser un arreglo');
+  const certificaciones = certs.map((x, i) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) err(`certificaciones[${i}] inválida`);
+    if (!NOMBRE(x.nombre)) err(`certificaciones[${i}].nombre es obligatorio`);
+    const anio = TXT(x.anio);
+    if (!(typeof anio === 'string' || (typeof anio === 'number' && Number.isFinite(anio)))) err(`certificaciones[${i}].anio inválido`);
+    return { nombre: x.nombre, institucion: texto(x.institucion, `certificaciones[${i}].institucion`), anio };
+  });
+  const ps = c.pretensionSalarial ?? { monto: 0, moneda: 'BOB' };
+  if (!ps || typeof ps !== 'object' || Array.isArray(ps)) err('pretensionSalarial debe ser un objeto');
+  if (typeof ps.monto !== 'number' || !Number.isFinite(ps.monto) || ps.monto < 0) err('pretensionSalarial.monto debe ser un número mayor o igual a 0');
+  if (!MONEDAS.includes(ps.moneda)) err(`pretensionSalarial.moneda debe ser una de: ${MONEDAS.join(', ')}`);
+  const docs = c.documentos ?? [];
+  if (!Array.isArray(docs)) err('documentos debe ser un arreglo');
+  const vistos = new Set();
+  const documentos = docs.map((d, i) => {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) err(`documentos[${i}] inválido`);
+    if (!NOMBRE(d.nombre) || d.nombre.length > 200) err(`documentos[${i}].nombre es obligatorio (máx. 200 caracteres)`);
+    if (!TIPOS_DOC.includes(d.tipo)) err(`documentos[${i}].tipo debe ser uno de: ${TIPOS_DOC.join(', ')}`);
+    if (typeof d.sha256 !== 'string' || !SHA256_RE.test(d.sha256)) err(`documentos[${i}].sha256 debe ser 64 caracteres hexadecimales en minúscula`);
+    if (vistos.has(d.sha256)) err(`documentos[${i}] está repetido`);
+    vistos.add(d.sha256);
+    return { nombre: d.nombre, tipo: d.tipo, sha256: d.sha256 };
+  });
   return {
     nombres: c.nombres, profesion: c.profesion, resumen: TXT(c.resumen),
     experiencia, educacion, competencias: c.competencias,
+    especialidad, conocimientosTecnicos: tecn, certificaciones,
+    pretensionSalarial: { monto: ps.monto, moneda: ps.moneda }, documentos,
   };
+}
+
+// Lectura tolerante: HV guardadas antes de T-19 no tienen los campos nuevos; se tratan como vacíos.
+export function normalizarLectura(c) {
+  const o = c && typeof c === 'object' ? c : {};
+  return {
+    ...o,
+    especialidad: typeof o.especialidad === 'string' ? o.especialidad : '',
+    conocimientosTecnicos: Array.isArray(o.conocimientosTecnicos) ? o.conocimientosTecnicos : [],
+    certificaciones: Array.isArray(o.certificaciones) ? o.certificaciones : [],
+    pretensionSalarial: o.pretensionSalarial && typeof o.pretensionSalarial === 'object'
+      ? o.pretensionSalarial : { monto: 0, moneda: 'BOB' },
+    documentos: Array.isArray(o.documentos) ? o.documentos : [],
+    experiencia: Array.isArray(o.experiencia) ? o.experiencia : [],
+    educacion: Array.isArray(o.educacion) ? o.educacion : [],
+    competencias: Array.isArray(o.competencias) ? o.competencias : [],
+  };
+}
+
+// Años totales de experiencia: unión de los intervalos [desde, hasta] (sin doble conteo si se solapan).
+// "desde"/"hasta" admiten "2020", 2020 o "2020-06"; "hasta" vacío = hoy. Entradas sin año válido se ignoran.
+const aFraccionAnio = (v) => {
+  const m = /^\s*(\d{4})(?:-(\d{1,2}))?/.exec(String(v ?? ''));
+  if (!m) return null;
+  const mes = m[2] ? Math.min(Math.max(Number(m[2]), 1), 12) : 1;
+  return Number(m[1]) + (mes - 1) / 12;
+};
+export function aniosExperiencia(experiencia, hoy = new Date()) {
+  const ahoraFrac = hoy.getUTCFullYear() + hoy.getUTCMonth() / 12;
+  const tramos = [];
+  for (const e of Array.isArray(experiencia) ? experiencia : []) {
+    const d = aFraccionAnio(e?.desde);
+    if (d === null) continue;
+    const hTxt = String(e?.hasta ?? '').trim();
+    const h = hTxt === '' ? ahoraFrac : aFraccionAnio(hTxt);
+    if (h === null || h <= d) continue;
+    tramos.push([d, h]);
+  }
+  tramos.sort((a, b) => a[0] - b[0]);
+  let total = 0; let fin = -Infinity;
+  for (const [d, h] of tramos) {
+    const ini = Math.max(d, fin);
+    if (h > ini) total += h - ini;
+    fin = Math.max(fin, h);
+  }
+  return Math.round(total * 10) / 10;
+}
+
+// Los documentos referenciados deben haber sido subidos por quien los referencia.
+export function exigirDocumentosSubidos(db, contenido, usuarioId) {
+  for (const d of contenido.documentos) {
+    const fila = db.prepare('SELECT 1 FROM documentos WHERE sha256 = ? AND usuario_id = ?').get(d.sha256, usuarioId);
+    if (!fila) throw new ApiError(400, 'DOCUMENTO_INEXISTENTE', `El documento "${d.nombre}" no fue subido (use POST /api/documentos primero)`);
+  }
 }
 
 export function obtenerHv(db, idParam) {
@@ -87,7 +176,7 @@ export function detalleHv(db, hv) {
     onchainId: hv.onchain_id ?? null,
     versionActual: hv.version_actual,
     hashActual: actual.hash,
-    contenido: JSON.parse(actual.contenido_canonico),
+    contenido: normalizarLectura(JSON.parse(actual.contenido_canonico)),
     versiones: vers.map((v) => ({ version: v.version, hash: v.hash, creadoEn: v.creado_en })),
     onchain: onchainDe(db, hv),
     invitaciones,
@@ -97,7 +186,7 @@ export function detalleHv(db, hv) {
 
 export function resumenHv(db, hv) {
   const actual = versionActual(db, hv);
-  const c = JSON.parse(actual.contenido_canonico);
+  const c = normalizarLectura(JSON.parse(actual.contenido_canonico));
   const o = onchainDe(db, hv);
   return {
     id: hv.id, onchainId: hv.onchain_id ?? null, versionActual: hv.version_actual, hashActual: actual.hash,

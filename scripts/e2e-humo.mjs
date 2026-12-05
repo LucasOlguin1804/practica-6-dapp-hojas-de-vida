@@ -138,16 +138,43 @@ async function prepararActor(nombre, def) {
   A[nombre] = { ...def, token: s.token, usuario, w, c: contratoDe(w) };
 }
 
+// Archivo PNG minimo valido (firma binaria correcta) y unico por corrida/sufijo.
+const pngUnico = (sufijo) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`respaldo-${CORRIDA}-${sufijo}`)]);
+const shaBytes = (b) => crypto.createHash('sha256').update(b).digest('hex');
+
+async function descargarDoc(token, sha, esperado) {
+  const r = await fetch(`${API}/api/documentos/${sha}`, { headers: { authorization: `Bearer ${token}` } });
+  ok(r.status === esperado, `GET /api/documentos/${sha.slice(0, 8)}... -> ${r.status} (se esperaba ${esperado})`);
+  return r.status === 200 ? Buffer.from(await r.arrayBuffer()) : null;
+}
+
 // Crea HV, la registra en cadena, invita a 3 garantes, certifican y avalan. Devuelve {hvId, oid}.
 async function hvCertificada(sufijo) {
   const P = A.postulante;
+  // Documento de respaldo: se sube primero y su SHA-256 queda dentro del hash de la HV.
+  const archivo = pngUnico(sufijo);
+  const doc = await http('POST', '/api/documentos', { token: P.token, cuerpo: { nombre: `titulo-${sufijo}.png`, tipo: 'png', contenidoBase64: archivo.toString('base64') }, esperado: 201 });
+  ok(doc.sha256 === shaBytes(archivo), 'POST /api/documentos devuelve el SHA-256 del archivo');
+  await http('POST', '/api/documentos', { token: P.token, cuerpo: { nombre: 'x.gif', tipo: 'gif', contenidoBase64: 'AAAA' }, esperado: 400 });
   const contenido = {
     nombres: `Ana Postulante ${sufijo}`, profesion: 'Ingeniera de Sistemas', resumen: `Desarrolladora full stack con experiencia en blockchain. Corrida ${CORRIDA}.`,
     experiencia: [{ cargo: 'Desarrolladora', empresa: 'ACME', desde: '2020-01', hasta: '2024-12', descripcion: 'Contratos inteligentes' }],
     educacion: [{ titulo: 'Ingenieria de Sistemas', institucion: 'UNIVALLE', anio: 2019 }],
     competencias: ['Solidity', 'Node.js', 'React'],
+    especialidad: 'Blockchain',
+    conocimientosTecnicos: ['Solidity', 'React', 'Node.js'],
+    certificaciones: [{ nombre: 'Certified Ethereum Developer', institucion: 'Ethereum Foundation', anio: 2023 }],
+    pretensionSalarial: { monto: 9000, moneda: 'BOB' },
+    documentos: [{ nombre: doc.nombre, tipo: doc.tipo, sha256: doc.sha256 }],
   };
   const hv = await http('POST', '/api/hv', { token: P.token, cuerpo: { contenido } });
+  ok(hv.contenido.especialidad === 'Blockchain' && hv.contenido.documentos[0].sha256 === doc.sha256, 'hvDetalle trae los campos nuevos');
+  const bajado = await descargarDoc(P.token, doc.sha256, 200);
+  ok(shaBytes(bajado) === doc.sha256, 'el documento descargado coincide con su SHA-256');
+  const intruso = await login('1000008');
+  await descargarDoc(intruso.token, doc.sha256, 403);
+  await descargarDoc(A.garante1.token, doc.sha256, 403); // aun no invitado
+  await descargarDoc(A.contratante.token, doc.sha256, 403); // HV aun sin publicar
   ok(hv.versionActual === 1 && /^0x[0-9a-f]{64}$/.test(hv.hashActual), 'HV creada con hash');
   const mias = await http('GET', '/api/hv/mias', { token: P.token });
   ok(mias.some((h) => h.id === hv.id), '/api/hv/mias lista la HV');
@@ -172,6 +199,7 @@ async function hvCertificada(sufijo) {
   const det = await http('GET', `/api/hv/${hv.id}`, { token: P.token });
   ok(det.invitaciones.length === 3 && det.invitaciones.every((i) => i.garante?.wallet), 'hvDetalle.invitaciones[].garante.wallet presente');
   log(`[${sufijo}] 3 garantes invitados (API + cadena)`);
+  ok(shaBytes(await descargarDoc(A.garante1.token, doc.sha256, 200)) === doc.sha256, 'garante invitado descarga el documento');
 
   // Las declaraciones se hacen sobre la version publicada en cadena: esperar a que el indexador la enlace.
   const antesDecl = await http('POST', `/api/hv/${hv.id}/declaraciones/preparar`, { token: A.garante1.token, cuerpo: { competencias: ['Solidity'] }, esperado: undefined }).catch((e) => e);
@@ -179,6 +207,8 @@ async function hvCertificada(sufijo) {
   await esperar(async () => (await http('GET', `/api/hv/${hv.id}`, { token: P.token })).onchain?.hashDocumento === hv.hashActual,
     `indexador enlaza la HV ${hv.id} con la cadena`);
   log(`[${sufijo}] indexador enlazo la HV con su id en cadena`);
+  ok(shaBytes(await descargarDoc(A.contratante.token, doc.sha256, 200)) === doc.sha256, 'contratante descarga el documento con la HV publicada');
+  await descargarDoc(intruso.token, doc.sha256, 403);
 
   for (const g of ['garante1', 'garante2', 'garante3']) {
     const G = A[g];
@@ -209,6 +239,26 @@ async function hvCertificada(sufijo) {
   const det2 = await http('GET', `/api/hv/${hv.id}`, { token: P.token });
   ok(det2.onchainId === Number(oid) && det2.onchain.estadoNombre === 'Certificada', 'hvDetalle.onchain refleja Certificada');
   log(`[${sufijo}] indexador OK: /api/buscar devuelve la HV (avales=3), hvDetalle.onchain=Certificada`);
+
+  // Filtros de 6.5 y datos nuevos en los resultados.
+  const garantiaEsperada = BigInt(dep.montoGarantia) + 3n * BigInt(dep.montoAval);
+  ok(fila.especialidad === 'Blockchain' && fila.conocimientosTecnicos.includes('React') && fila.numCertificaciones === 1, 'resultado trae especialidad, tecnologias y certificaciones');
+  ok(fila.aniosExperiencia >= 4.9 && fila.aniosExperiencia <= 5, `aniosExperiencia ~4.9 (es ${fila.aniosExperiencia})`);
+  ok(ethers.parseEther(fila.garantiaEth) === garantiaEsperada, `garantiaEth = deposito + 3 avales (${fila.garantiaEth})`);
+  ok(fila.pretensionSalarial.monto === 9000 && fila.pretensionSalarial.moneda === 'BOB', 'resultado trae pretensionSalarial');
+  ok(['Solidity', 'Node.js'].every((c) => fila.competenciasAvaladas.includes(c)), 'competenciasAvaladas incluye lo certificado por los garantes');
+  const incluye = async (qs, esperado = true) => {
+    const r = await http('GET', `/api/buscar?estado=Certificada&${qs}`, { token: C.token });
+    ok(r.some((x) => x.onchainId === Number(oid)) === esperado, `/api/buscar?${qs} ${esperado ? 'incluye' : 'excluye'} la HV ${oid}`);
+  };
+  await incluye('profesion=blockchain&tecnologia=react&competenciaAvalada=solidity&experienciaMin=4&certificacionesMin=1');
+  await incluye(`garantiaMinEth=${ethers.formatEther(garantiaEsperada)}`);
+  await incluye(`garantiaMinEth=${ethers.formatEther(garantiaEsperada + 1n)}`, false);
+  await incluye('experienciaMin=6', false);
+  await incluye('certificacionesMin=2', false);
+  await incluye('tecnologia=cobol', false);
+  await incluye('competenciaAvalada=React', false); // nadie certifico React
+  log(`[${sufijo}] buscador: filtros de profesion, tecnologia, competencia avalada, experiencia, certificaciones y garantia OK`);
   return { hvId: hv.id, oid };
 }
 
@@ -257,6 +307,11 @@ try {
     return d.onchain?.estadoNombre === 'Liquidada';
   }, 'indexador refleja Liquidada');
   log('[R1] indexador refleja Liquidada en la API');
+  const contratadas = await http('GET', '/api/buscar?estado=Todos&contratacionesMin=1', { token: C.token });
+  ok(contratadas.some((x) => x.onchainId === Number(r1.oid) && x.numContrataciones >= 1), 'buscador: contratacionesMin=1 incluye al postulante contratado');
+  const nadie = await http('GET', '/api/buscar?estado=Todos&contratacionesMin=1000', { token: C.token });
+  ok(nadie.length === 0, 'buscador: contratacionesMin=1000 no devuelve resultados');
+  log('[R1] buscador: contratacionesMin refleja ProfesionalContratado indexado');
 
   // ================= Recorrido 2: Fraude -> impugnacion -> arbitro =================
   for (const confirmado of [true, false]) {

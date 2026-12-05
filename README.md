@@ -25,7 +25,7 @@ El deploy debe correrse cada vez que se reinicia el nodo.
 
 ## Pruebas
 - Contratos: `npm run test:contracts` (cobertura: `npm --prefix contracts run coverage`)
-- Backend: `npm run test:backend`
+- Backend: `npm run test:backend` (incluye documentos, filtros del buscador y la prueba del escenario 15: fallback de RPC con la primera URL caida)
 
 ## Sepolia
 Copiar `contracts/.env.example` a `contracts/.env`, completar variables y ejecutar
@@ -45,6 +45,11 @@ Requisitos: Node.js 24 y dependencias instaladas (`npm --prefix contracts instal
 Reinicio limpio de la demo: detener backend, `npm run demo:reset` (vacia `backend/data/`: BD, indexador y sal de identidad local), reiniciar el nodo y repetir `npm run deploy:local`, luego arrancar el backend. Si se reinicia el nodo sin limpiar, el indexador detecta que la cadena es mas corta y reinicia su proyeccion (aviso en `/api/salud`), pero las billeteras ya vinculadas en la BD no existirian en la cadena nueva; por eso conviene limpiar siempre.
 
 Prueba de humo del flujo completo (HTTP + ethers contra el nodo; requiere 1 a 3 en marcha): `node scripts/e2e-humo.mjs` (termina con exit 0 e imprime cada paso).
+
+### Hoja de vida completa, documentos y buscador
+- El editor del postulante cubre toda la seccion 6.2: datos personales, especialidad, formacion, experiencia, conocimientos tecnicos (lenguajes y tecnologias), competencias, certificaciones, pretension salarial (BOB o USD) y documentacion de respaldo. Todo entra en el JSON canonico, asi que cualquier cambio (incluido un documento) cambia el hash que se publica en cadena.
+- Documentos de respaldo (PDF, PNG o JPG, maximo 2 MB): se suben desde el editor y se guardan fuera de la cadena en `backend/data/documentos/<sha256>` (se vacian con `npm run demo:reset`). Solo se ve el archivo quien lo subio, un garante invitado a esa hoja de vida o el contratante cuando la hoja de vida esta publicada. Al descargarlo, el navegador recalcula el SHA-256 y muestra "verificado" si coincide.
+- Buscador del contratante: ademas de texto, competencia y estado, filtra por profesion o especialidad, tecnologia, competencia avalada por garantes, experiencia minima (anios), certificaciones minimas, contrataciones minimas y garantia minima en ETH (deposito + avales en custodia). Los resultados muestran esos datos.
 
 ### Credenciales del IdP simulado (Ciudadania Digital)
 Contrasena de todos: `demo123`. El usuario es la CI. En el navegador, usar el modo "cuenta de desarrollo" y elegir la cuenta Hardhat indicada (el frontend la lista).

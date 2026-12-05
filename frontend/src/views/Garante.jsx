@@ -3,6 +3,7 @@ import { api, mensajeError } from '../api.js'
 import { useApp } from '../AppContext.jsx'
 import { useTx, BotonTx } from '../components/TxEstado.jsx'
 import { Alerta, Dato, EnlaceHistorial, EstadoBadge, Impugnar, Liquidacion, Tarjeta } from '../components/ui.jsx'
+import { FichaCampos } from '../components/HvFicha.jsx'
 import { useOnchain } from '../hooks.js'
 import { acortar, fmtEth, fmtFecha, mismaDir } from '../util.js'
 
@@ -60,6 +61,7 @@ function Revision({ inv, onVolver }) {
               {(c?.educacion || []).map((x, i) => <li key={i}>{x.titulo}, {x.institucion} ({x.anio})</li>)}
               {!c?.educacion?.length && <li className="muted">—</li>}
             </ul>
+            <FichaCampos contenido={c} />
             <p className="muted pequeno">Versión {detalle.versionActual} · hash <code>{acortar(detalle.hashActual, 10, 8)}</code></p>
             {hoja && (
               <dl className="datos">

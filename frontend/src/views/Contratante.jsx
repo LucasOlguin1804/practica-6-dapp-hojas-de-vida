@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, mensajeError } from '../api.js'
 import { useApp } from '../AppContext.jsx'
 import { useTx, BotonTx } from '../components/TxEstado.jsx'
 import { Alerta, Campo, Dato, EnlaceHistorial, EstadoBadge, Impugnar, Liquidacion, Tarjeta } from '../components/ui.jsx'
+import { FichaCampos } from '../components/HvFicha.jsx'
 import { useOnchain } from '../hooks.js'
 import { ESTADOS, RESULTADOS } from '../wallet.js'
-import { acortar, fmtEth, fmtFecha } from '../util.js'
+import { acortar, fmtEth, fmtFecha, fmtPretension } from '../util.js'
 
 function Detalle({ item }) {
   const { contrato, config } = useApp()
@@ -17,6 +18,27 @@ function Detalle({ item }) {
   const txSat = useTx(recargar)
   const txNo = useTx(recargar)
   const txFra = useTx(recargar)
+  const [ficha, setFicha] = useState(null)
+  const [errFicha, setErrFicha] = useState(null)
+  // La ficha muestra la versión PUBLICADA (hash = hashDocumento en cadena), no un borrador posterior.
+  useEffect(() => {
+    let vivo = true
+    ;(async () => {
+      try {
+        const d = await api.hv(item.hvId)
+        const pub = (d.versiones || []).find(
+          (v) => d.onchain?.hashDocumento && v.hash.toLowerCase() === d.onchain.hashDocumento.toLowerCase(),
+        )
+        if (!vivo) return
+        if (!pub) return setFicha({ sinPublicada: true })
+        const contenido = JSON.parse(await api.hvCanonico(item.hvId, pub.version))
+        if (vivo) setFicha({ contenido, version: pub.version })
+      } catch (e) {
+        if (vivo) setErrFicha(mensajeError(e))
+      }
+    })()
+    return () => { vivo = false }
+  }, [item.hvId])
 
   const evaluar = (tx, r, opts, etiqueta) => tx.ejecutar(() => contrato.evaluarProfesional(oid, r, opts || {}), etiqueta)
 
@@ -25,6 +47,26 @@ function Detalle({ item }) {
       <p className="muted">
         Competencias: {(item.competencias || []).map((c) => <span key={c} className="tag">{c}</span>)}
       </p>
+      <dl className="datos">
+        <Dato k="Especialidad">{item.especialidad || '—'}</Dato>
+        <Dato k="Experiencia">{item.aniosExperiencia} años</Dato>
+        <Dato k="Certificaciones">{item.numCertificaciones}</Dato>
+        <Dato k="Veces contratado">{item.numContrataciones}</Dato>
+        <Dato k="Garantía en custodia">{item.garantiaEth} ETH</Dato>
+        <Dato k="Pretensión salarial">{fmtPretension(item.pretensionSalarial)}</Dato>
+      </dl>
+      <p className="muted">
+        Competencias avaladas por garantes:{' '}
+        {item.competenciasAvaladas?.length ? item.competenciasAvaladas.map((c) => <span key={c} className="tag">{c}</span>) : '—'}
+      </p>
+      {errFicha && <Alerta tipo="mal">No se pudo cargar la ficha completa: {errFicha}</Alerta>}
+      {ficha?.sinPublicada && <Alerta tipo="warn">No hay una versión publicada en cadena que coincida con ninguna versión guardada; no se muestra la ficha.</Alerta>}
+      {ficha?.contenido && (
+        <>
+          <p className="muted pequeno">Versión publicada en cadena: v{ficha.version}</p>
+          <FichaCampos contenido={ficha.contenido} />
+        </>
+      )}
       {hoja ? (
         <dl className="datos">
           <Dato k="Hoja de vida en cadena">#{oid}</Dato>
@@ -92,6 +134,10 @@ export default function Contratante() {
   const [q, setQ] = useState('')
   const [competencia, setCompetencia] = useState('')
   const [estado, setEstado] = useState('Certificada')
+  const [avanzado, setAvanzado] = useState({
+    profesion: '', tecnologia: '', competenciaAvalada: '', experienciaMin: '', certificacionesMin: '', contratacionesMin: '', garantiaMinEth: '',
+  })
+  const setAv = (k, v) => setAvanzado((a) => ({ ...a, [k]: v }))
   const [res, setRes] = useState(null)
   const [error, setError] = useState(null)
   const [sel, setSel] = useState(null)
@@ -102,7 +148,7 @@ export default function Contratante() {
     setBuscando(true)
     setError(null)
     try {
-      setRes(await api.buscar({ q, competencia, estado }))
+      setRes(await api.buscar({ q, competencia, estado, ...avanzado }))
       setSel(null)
     } catch (err) {
       setError(mensajeError(err))
@@ -124,26 +170,40 @@ export default function Contratante() {
               {ESTADOS.map((s) => <option key={s}>{s}</option>)}
             </select>
           </Campo>
+          <Campo etiqueta="Profesión o especialidad"><input value={avanzado.profesion} onChange={(e) => setAv('profesion', e.target.value)} placeholder="p. ej. Ingeniería" /></Campo>
+          <Campo etiqueta="Tecnología / lenguaje"><input value={avanzado.tecnologia} onChange={(e) => setAv('tecnologia', e.target.value)} placeholder="p. ej. React" /></Campo>
+          <Campo etiqueta="Competencia avalada"><input value={avanzado.competenciaAvalada} onChange={(e) => setAv('competenciaAvalada', e.target.value)} placeholder="certificada por garantes" /></Campo>
+          <Campo etiqueta="Experiencia mínima (años)"><input type="number" min={0} step="0.5" value={avanzado.experienciaMin} onChange={(e) => setAv('experienciaMin', e.target.value)} /></Campo>
+          <Campo etiqueta="Certificaciones mínimas"><input type="number" min={0} value={avanzado.certificacionesMin} onChange={(e) => setAv('certificacionesMin', e.target.value)} /></Campo>
+          <Campo etiqueta="Contrataciones mínimas"><input type="number" min={0} value={avanzado.contratacionesMin} onChange={(e) => setAv('contratacionesMin', e.target.value)} /></Campo>
+          <Campo etiqueta="Garantía mínima (ETH)"><input type="number" min={0} step="0.01" value={avanzado.garantiaMinEth} onChange={(e) => setAv('garantiaMinEth', e.target.value)} /></Campo>
           <button className="btn" disabled={buscando}>{buscando ? 'Buscando…' : 'Buscar'}</button>
         </form>
         {error && <Alerta tipo="mal">{error}</Alerta>}
         {res?.length === 0 && <p className="muted">Sin resultados.</p>}
         {res?.length > 0 && (
-          <table className="tabla">
-            <thead><tr><th>Nombre</th><th>Profesión</th><th>Competencias</th><th>Estado</th><th>Avales</th><th /></tr></thead>
+          <div className="tabla-scroll"><table className="tabla">
+            <thead><tr><th>Nombre</th><th>Profesión / especialidad</th><th>Competencias</th><th>Tecnologías</th><th>Exp. (años)</th><th>Cert.</th><th>Avaladas</th><th>Contrat.</th><th>Garantía (ETH)</th><th>Pretensión</th><th>Estado</th><th>Avales</th><th /></tr></thead>
             <tbody>
               {res.map((r) => (
                 <tr key={r.hvId} className={sel?.hvId === r.hvId ? 'sel' : ''}>
                   <td>{r.nombres}</td>
-                  <td>{r.profesion}</td>
+                  <td>{r.profesion}{r.especialidad ? <div className="muted pequeno">{r.especialidad}</div> : null}</td>
                   <td>{(r.competencias || []).map((c) => <span key={c} className="tag">{c}</span>)}</td>
+                  <td>{(r.conocimientosTecnicos || []).map((c) => <span key={c} className="tag">{c}</span>)}</td>
+                  <td>{r.aniosExperiencia}</td>
+                  <td>{r.numCertificaciones}</td>
+                  <td>{(r.competenciasAvaladas || []).map((c) => <span key={c} className="tag">{c}</span>)}</td>
+                  <td>{r.numContrataciones}</td>
+                  <td>{r.garantiaEth}</td>
+                  <td>{fmtPretension(r.pretensionSalarial)}</td>
                   <td><EstadoBadge estado={r.estado} /></td>
                   <td>{r.avalesValidos}</td>
                   <td><button className="btn btn-sm" onClick={() => setSel(r)} disabled={r.onchainId == null}>Ver detalle</button></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Tarjeta>
       {sel && <Detalle key={sel.hvId} item={sel} />}

@@ -138,12 +138,13 @@ test('declaración con firma de otra billetera -> FIRMA_INVALIDA; no invitado ->
 });
 
 test('buscador solo lista HV en cadena y filtra; usuarios con wallet ven HV en cadena', async () => {
-  const id = (await crearHv()).id;
+  const hvB = await crearHv();
+  const id = hvB.id;
   let r = await env.api().get('/api/buscar').set(bruno.auth).expect(200);
   assert.ok(!r.body.some((h) => h.hvId === id), 'sin onchain_id no aparece');
   // Simula lo que haría el indexador
   env.db.prepare('UPDATE hojas_vida SET onchain_id = 77 WHERE id = ?').run(id);
-  env.db.prepare("INSERT INTO hv_onchain VALUES (77, ?, '0xabc', 1, 3, 'Certificada', 2, NULL, 10)").run(wAna.address.toLowerCase());
+  env.db.prepare("INSERT INTO hv_onchain (onchain_id, postulante, hash_documento, version, estado, estado_nombre, avales_validos, contratante, bloque) VALUES (77, ?, ?, 1, 3, 'Certificada', 2, NULL, 10)").run(wAna.address.toLowerCase(), hvB.hashActual);
   r = await env.api().get('/api/buscar').set(bruno.auth).expect(200);
   const h = r.body.find((x) => x.hvId === id);
   assert.ok(h);

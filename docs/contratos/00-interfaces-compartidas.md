@@ -163,7 +163,7 @@ event FondosRetirados(address indexed cuenta, uint256 monto);
 Errores personalizados (el frontend los decodifica con `contract.interface.parseError` para mostrar el motivo de una tx fallida):
 `NoVerificado()`, `NoAutorizado()`, `HojaVidaInexistente()`, `EstadoInvalido(uint8 actual)`, `MontoIncorrecto(uint256 esperado, uint256 recibido)`, `HashInvalido()`, `HashNoCoincide()`, `GaranteInvalido()`, `GaranteNoInvitado()`, `MaxInvitados()`, `AvalDuplicado()`, `SinCertificar()`, `PlazoVencido()`, `PlazoNoVencido()`, `PeriodoInvalido()`, `ParteInvolucrada()`, `RecompensaSinFondos(uint256 requerido, uint256 disponible)`, `SinSaldo()`, `TransferenciaFallida()`, `WalletYaRegistrada()`, `IdentidadYaRegistrada()`, `DireccionInvalida()`.
 
-`identidadHash = keccak256(toUtf8Bytes(IDENTITY_SALT + ":" + CI))` lo calcula el backend (en cadena nunca va el CI).
+`identidadHash = HMAC-SHA256(clave = IDENTITY_SALT, mensaje = CI)` en hexadecimal con prefijo `0x` (32 bytes, cabe en `bytes32`); lo calcula el backend y no se puede revertir por fuerza bruta sin conocer la sal (en cadena nunca va el CI). Implementación: `calcularIdentidadHash` en `backend/src/wallet/router.js`.
 
 ## 7. API REST del backend (base `http://localhost:4000`)
 
@@ -200,7 +200,9 @@ Claims del id_token / userinfo: `iss, sub, aud, exp, iat, nonce, name, documento
 | GET `/api/invitaciones` | sí | — | invitaciones donde soy garante, con resumen de la HV |
 | POST `/api/hv/:id/declaraciones/preparar` | sí (garante invitado) | `{competencias:[string]}` | `{hashDocumento, hashCompetencias, mensaje}` |
 | POST `/api/hv/:id/declaraciones` | sí (garante invitado) | `{competencias, firma}` | `declaracion` ; `FIRMA_INVALIDA` si el firmante no es la wallet del garante |
-| GET `/api/buscar` | sí | `?q=&competencia=&estado=Certificada` | `[{hvId, onchainId, nombres, profesion, competencias, estado, avalesValidos, postulanteWallet}]` |
+| POST `/api/documentos` | sí | `{nombre, tipo:"pdf"\|"png"\|"jpg", contenidoBase64}` (máx. 2 MB decodificados; la firma binaria debe coincidir con `tipo`) | 201 `{sha256, nombre, tipo}` ; 400 `TIPO_INVALIDO`, `TIPO_NO_COINCIDE`, `NOMBRE_INVALIDO`, `CONTENIDO_INVALIDO`, `ARCHIVO_DEMASIADO_GRANDE`. Se guarda como `backend/data/documentos/<sha256>` (sha256 hex en minúscula, sin `0x`) |
+| GET `/api/documentos/:sha256` | sí | — | bytes del archivo (`Content-Type` real, `attachment`). 403 `SIN_ACCESO` salvo: quien lo subió; garante invitado a una HV (cualquier versión) que lo referencia; contratante (o árbitro) con billetera cuando la versión publicada en cadena de una HV lo referencia. 400 `SHA256_INVALIDO`, 404 `DOCUMENTO_NO_ENCONTRADO`. Nunca hay listado |
+| GET `/api/buscar` | sí | todos opcionales y combinables: `q, competencia, estado` (default `Certificada`; `Todos` = sin filtro) y, desde T-19: `profesion` (profesión o especialidad), `tecnologia` (en conocimientosTecnicos), `competenciaAvalada`, `experienciaMin` (años), `certificacionesMin`, `contratacionesMin`, `garantiaMinEth` (ETH). Textos sin distinguir mayúsculas ni tildes (subcadena). Numéricos inválidos: 400 `PARAMETRO_INVALIDO` | `[{hvId, onchainId, nombres, profesion, competencias, estado, avalesValidos, postulanteWallet, especialidad, conocimientosTecnicos, aniosExperiencia, numCertificaciones, competenciasAvaladas, numContrataciones, garantiaEth, pretensionSalarial}]` (máx. 200) |
 | GET `/api/notificaciones` | sí | — | `[{id, tipo, mensaje, datos, leida, creadoEn}]` |
 | POST `/api/notificaciones/:id/leida` | sí | — | `{ok:true}` |
 | GET `/api/auditoria/:onchainId` | sí | — | `{eventos:[{bloque, txHash, logIndex, nombre, args, confirmado}], acciones:[{accion, usuario, detalle, creadoEn}]}` |
@@ -209,7 +211,11 @@ Claims del id_token / userinfo: `iss, sub, aud, exp, iat, nonce, name, documento
 Formas:
 - `usuario = {id, ci, nombres, apellidos, email, rol, esArbitro, wallet|null, walletVinculadaEn|null}`
 - `hvDetalle = {id, onchainId|null, versionActual, hashActual, contenido, versiones:[{version, hash, creadoEn}], onchain:{estado, estadoNombre, hashDocumento, version, avalesValidos, contratante}|null, invitaciones:[...], declaraciones:[{garante, version, hashCompetencias, vigente}]}`
-- `contenido = {nombres, profesion, resumen, experiencia:[{cargo, empresa, desde, hasta, descripcion}], educacion:[{titulo, institucion, anio}], competencias:[string]}`
+- `contenido = {nombres, profesion, resumen, experiencia:[{cargo, empresa, desde, hasta, descripcion}], educacion:[{titulo, institucion, anio}], competencias:[string], especialidad:string, conocimientosTecnicos:[string], certificaciones:[{nombre, institucion, anio}], pretensionSalarial:{monto:number, moneda:"BOB"|"USD"}, documentos:[{nombre, tipo, sha256}]}`
+  - Los cinco últimos campos (T-19) son opcionales al escribir (default vacío / `{monto:0, moneda:"BOB"}`); el backend siempre los guarda, así que entran en el JSON canónico y en el hash. Una HV guardada antes de T-19 se lee con esos campos vacíos (`detalleHv.contenido`, `resumenHv` y buscador), y `/canonico` devuelve su texto original sin alterar (su hash sigue verificable).
+  - `experiencia[].desde` / `hasta` son año (`"2020"`) o año-mes (`"2020-06"`); `hasta` vacío = actualidad. De ahí sale `aniosExperiencia` (unión de tramos, sin doble conteo, 1 decimal).
+  - `documentos[].sha256`: SHA-256 del archivo (64 hex en minúscula, sin `0x`). El archivo debe haberlo subido el mismo usuario (si no, 400 `DOCUMENTO_INEXISTENTE`). Así la integridad de los respaldos queda anclada en el hash que va a cadena.
+- Datos del buscador calculados por el backend: `competenciasAvaladas` = competencias de declaraciones firmadas por un garante sobre el hash publicado en cadena Y certificadas con un evento `CompetenciasCertificadas` indexado (mismo garante, hashDocumento y hashCompetencias); `numContrataciones` = eventos `ProfesionalContratado` indexados sobre todas las HV de la misma billetera del postulante; `garantiaEth` = depósito + avales en custodia leídos del contrato por el indexador (`hv_onchain.garantia_wei`; el contrato los pone en 0 al liberarlos o penalizarlos).
 
 JSON canónico: claves de objetos ordenadas recursivamente (orden por defecto de `Array.prototype.sort` sobre las claves), arrays en su orden, sin espacios, strings normalizadas NFC, se rechazan `undefined`, funciones, `NaN`, `Infinity`. Hash = `"0x" + sha256(utf8(canonico)).hex` (cabe en `bytes32`). `hashCompetencias` = mismo algoritmo sobre el array de competencias ordenado alfabéticamente.
 

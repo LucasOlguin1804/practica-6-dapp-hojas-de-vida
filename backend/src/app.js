@@ -6,6 +6,7 @@ import { crearIdpRouter } from './idp/router.js';
 import { crearMiddlewares } from './auth/sesion.js';
 import { crearAuthRouter } from './auth/router.js';
 import { crearWalletRouter } from './wallet/router.js';
+import { crearDocumentosRouter } from './documentos/router.js';
 import { crearHvRouter } from './hv/router.js';
 import { crearNotificacionesRouter } from './notificaciones/router.js';
 import { crearBuscarRouter } from './buscar/router.js';
@@ -21,7 +22,9 @@ export function createApp({ db, chain, config }) {
 
   const api = express.Router();
   api.use(cors({ origin: config.frontendOrigin }));
-  api.use(express.json({ limit: '256kb' }));
+  // /documentos trae su propio parser (hasta ~4 MB de base64); el resto se limita a 256 kb.
+  const jsonGeneral = express.json({ limit: '256kb' });
+  api.use((req, res, next) => (req.path.startsWith('/documentos') ? next() : jsonGeneral(req, res, next)));
   const { requiereSesion, requiereArbitro } = crearMiddlewares({ db, config });
 
   // Montos leídos del contrato (si no vienen en el deployment), con caché de los valores obtenidos.
@@ -80,6 +83,7 @@ export function createApp({ db, chain, config }) {
 
   api.use(crearAuthRouter({ db, config, requiereSesion }));
   api.use('/wallet', crearWalletRouter({ db, chain, config, requiereSesion }));
+  api.use(crearDocumentosRouter({ db, config, requiereSesion }));
   api.use(crearHvRouter({ db, requiereSesion }));
   api.use('/notificaciones', crearNotificacionesRouter({ db, requiereSesion }));
   api.use(crearBuscarRouter({ db, requiereSesion }));

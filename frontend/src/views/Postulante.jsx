@@ -5,6 +5,7 @@ import { useTx, BotonTx, TxEstado } from '../components/TxEstado.jsx'
 import {
   Alerta, Campo, Dato, EnlaceHistorial, EstadoBadge, Impugnar, Liquidacion, Tarjeta,
 } from '../components/ui.jsx'
+import { DocumentoItem } from '../components/HvFicha.jsx'
 import { useOnchain } from '../hooks.js'
 import { parsearEvento, RESULTADOS } from '../wallet.js'
 import {
@@ -12,6 +13,64 @@ import {
 } from '../util.js'
 
 const claveOid = (contrato, hvId) => `hv-onchain-${(contrato || '').toLowerCase()}-${hvId}`
+
+// ---------- Documentos de respaldo ----------
+const MAX_BYTES = 2 * 1024 * 1024
+const TIPOS_POR_EXT = { pdf: 'pdf', png: 'png', jpg: 'jpg', jpeg: 'jpg' }
+
+const leerBase64 = (archivo) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1] || '')
+    r.onerror = () => reject(new Error('No se pudo leer el archivo'))
+    r.readAsDataURL(archivo)
+  })
+
+function SubidaDocumento({ documentos, onChange }) {
+  const [msg, setMsg] = useState(null)
+  const [subiendo, setSubiendo] = useState(false)
+
+  const elegir = async (e) => {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    setMsg(null)
+    const tipo = TIPOS_POR_EXT[archivo.name.split('.').pop().toLowerCase()]
+    if (!tipo) return setMsg({ tipo: 'mal', texto: 'Solo se admiten archivos PDF, PNG o JPG.' })
+    if (archivo.size > MAX_BYTES) return setMsg({ tipo: 'mal', texto: 'El archivo excede el máximo de 2 MB.' })
+    setSubiendo(true)
+    try {
+      const r = await api.documentoSubir(archivo.name, tipo, await leerBase64(archivo))
+      if (documentos.some((d) => d.sha256 === r.sha256)) {
+        setMsg({ tipo: 'warn', texto: 'Ese archivo ya está en la lista.' })
+      } else {
+        onChange([...documentos, { nombre: r.nombre, tipo: r.tipo, sha256: r.sha256 }])
+        setMsg({ tipo: 'ok', texto: `Subido: ${r.nombre}. Guarda la hoja de vida para anclar su SHA-256 en el hash.` })
+      }
+    } catch (err) {
+      setMsg({ tipo: 'mal', texto: mensajeError(err) })
+    } finally {
+      setSubiendo(false)
+    }
+  }
+
+  return (
+    <>
+      <ul className="lista-simple">
+        {documentos.map((d) => (
+          <DocumentoItem key={d.sha256} doc={d} onQuitar={() => onChange(documentos.filter((x) => x.sha256 !== d.sha256))} />
+        ))}
+        {!documentos.length && <li className="muted">Sin documentos.</li>}
+      </ul>
+      <label className="btn btn-sm btn-sec">
+        {subiendo ? 'Subiendo…' : '+ Subir documento (PDF, PNG o JPG, máx. 2 MB)'}
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={elegir} disabled={subiendo} data-testid="subir-documento" style={{ display: 'none' }} />
+      </label>
+      {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
+      <p className="muted pequeno">Los archivos se guardan fuera de la cadena; el SHA-256 de cada uno queda dentro del hash de la hoja de vida.</p>
+    </>
+  )
+}
 
 // ---------- Editor ----------
 function Editor({ valor, onChange }) {
@@ -25,6 +84,7 @@ function Editor({ valor, onChange }) {
       <div className="grid-2">
         <Campo etiqueta="Nombres completos"><input value={valor.nombres} onChange={(e) => set('nombres', e.target.value)} /></Campo>
         <Campo etiqueta="Profesión"><input value={valor.profesion} onChange={(e) => set('profesion', e.target.value)} /></Campo>
+        <Campo etiqueta="Especialidad"><input value={valor.especialidad} placeholder="p. ej. Blockchain" onChange={(e) => set('especialidad', e.target.value)} /></Campo>
       </div>
       <Campo etiqueta="Resumen profesional"><textarea rows={3} value={valor.resumen} onChange={(e) => set('resumen', e.target.value)} /></Campo>
 
@@ -72,6 +132,50 @@ function Editor({ valor, onChange }) {
         ))}
         <button type="button" className="btn btn-sm btn-sec" onClick={() => set('competencias', [...valor.competencias, ''])}>+ Competencia</button>
       </div>
+
+      <h3>Conocimientos técnicos (lenguajes y tecnologías)</h3>
+      <div className="competencias">
+        {valor.conocimientosTecnicos.map((c, i) => (
+          <span className="tag-edit" key={i}>
+            <input value={c} aria-label={`Conocimiento técnico ${i + 1}`} onChange={(e) => set('conocimientosTecnicos', valor.conocimientosTecnicos.map((x, j) => (j === i ? e.target.value : x)))} />
+            <button type="button" aria-label="Quitar conocimiento técnico" onClick={() => quitar('conocimientosTecnicos', i)}>×</button>
+          </span>
+        ))}
+        <button type="button" className="btn btn-sm btn-sec" onClick={() => set('conocimientosTecnicos', [...valor.conocimientosTecnicos, ''])}>+ Conocimiento técnico</button>
+      </div>
+
+      <h3>Certificaciones</h3>
+      {valor.certificaciones.map((x, i) => (
+        <div className="subitem" key={i}>
+          <div className="grid-3">
+            <Campo etiqueta="Certificación"><input value={x.nombre} onChange={(e) => setFila('certificaciones', i, 'nombre', e.target.value)} /></Campo>
+            <Campo etiqueta="Institución"><input value={x.institucion} onChange={(e) => setFila('certificaciones', i, 'institucion', e.target.value)} /></Campo>
+            <Campo etiqueta="Año"><input value={x.anio} onChange={(e) => setFila('certificaciones', i, 'anio', e.target.value)} /></Campo>
+          </div>
+          <button type="button" className="btn btn-sm btn-sec" onClick={() => quitar('certificaciones', i)}>Quitar</button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-sm btn-sec"
+        onClick={() => set('certificaciones', [...valor.certificaciones, { nombre: '', institucion: '', anio: '' }])}>
+        + Agregar certificación
+      </button>
+
+      <h3>Pretensión salarial</h3>
+      <div className="grid-2">
+        <Campo etiqueta="Monto (mensual)">
+          <input type="number" min={0} value={valor.pretensionSalarial.monto}
+            onChange={(e) => set('pretensionSalarial', { ...valor.pretensionSalarial, monto: e.target.value })} />
+        </Campo>
+        <Campo etiqueta="Moneda">
+          <select value={valor.pretensionSalarial.moneda} onChange={(e) => set('pretensionSalarial', { ...valor.pretensionSalarial, moneda: e.target.value })}>
+            <option value="BOB">BOB (bolivianos)</option>
+            <option value="USD">USD (dólares)</option>
+          </select>
+        </Campo>
+      </div>
+
+      <h3>Documentación de respaldo</h3>
+      <SubidaDocumento documentos={valor.documentos} onChange={(d) => set('documentos', d)} />
     </div>
   )
 }

@@ -3,7 +3,7 @@
 > Documento vivo. Se actualiza después de cada implementación, cada decisión y cada sesión de trabajo. Léelo completo antes de empezar cualquier tarea.
 
 **Proyecto:** Práctica 6 — DApp de Hojas de Vida con Ciudadanía Digital, Ethereum y Smart Contracts
-**Repositorio:** git local inicializado (rama main, sin commits)
+**Repositorio:** https://github.com/LucasOlguin1804/practica-6-dapp-hojas-de-vida (público, rama main, commit inicial 4180674)
 **Última actualización:** 2026-12-04 · sin commits · sesión 1
 **Estado general:** en pruebas — MVP funcional y con QA aprobado para la defensa del 2026-12-05
 
@@ -27,7 +27,7 @@ Decidido por el tech-lead el 2026-12-04 (detalle e interfaces en `docs/contratos
 - Instalar: `npm install` en contracts/, backend/ y frontend/.
 - Demo (4 terminales, ver README "Como correr la demo"): `npm run nodo` · `npm run deploy:local` · `npm run dev` en backend · `npm run dev` en frontend → http://localhost:5173. IdP: CI 1000001..1000008, contraseña demo123.
 - Reinicio limpio: detener los procesos, reiniciar el nodo, `npm run deploy:local`, `npm run demo:reset` (con backend detenido), arrancar backend y frontend.
-- Pruebas (2026-12-04, todas pasan, verificadas por QA): `cd contracts && npx hardhat test` → 41 passing · `cd backend && npm test` → 44/44 · `cd frontend && npm run build` → OK · `node scripts/e2e-humo.mjs` → TODO OK (64 pasos).
+- Pruebas (2026-12-04, todas pasan, verificadas por QA): `cd contracts && npx hardhat test` → 41 passing · `cd backend && npm test` → 67/67 · `cd frontend && npm run build` → OK · `node scripts/e2e-humo.mjs` → TODO OK (68 pasos).
 
 ## 4. Estado de tareas
 Ver tasks.md.
@@ -57,12 +57,18 @@ Ver tasks.md.
 - **QA:** contrato APROBADO (2 correcciones aplicadas). Backend/frontend RECHAZADO vuelta 1 (sal pública reversible; oid en localStorage tras reset; 6 medias) → corregido → APROBADO vuelta 2.
 - **Pendiente:** commit, Sepolia opcional, video y presentación.
 
+### 2026-12-04 · sesión 1 (T-19: completar requisitos del enunciado)
+- **Qué pasó:** auditoría contra el enunciado encontró huecos (campos 6.2, filtros 6.5, escenario 15 sin prueba automática). Coder implementó: especialidad, conocimientos técnicos, certificaciones, pretensión salarial, documentos de respaldo (subida base64, SHA-256 dentro del hash de la HV, acceso solo dueño/garante invitado/contratante con versión publicada, cuota 20 archivos/20 MB); 8 filtros del buscador sobre la versión publicada; ficha del contratante con la versión publicada; prueba automática del escenario 15.
+- **Pruebas:** backend 67/67; contracts 41 passing; frontend build OK; e2e 68 pasos OK (reportado por coder). Verificado por el chairman: backend y contracts.
+- **Navegador (chairman):** editor muestra todos los campos nuevos y la subida de documentos; buscador muestra los 7 filtros nuevos; sin errores de consola. No se subió un archivo ni se usaron los filtros con datos en pantalla (cubierto por pruebas y e2e).
+- **QA:** APROBADO; 2 medias (buscador y ficha usaban la versión actual en vez de la publicada) corregidas.
+- **Pendiente:** commit y push; Sepolia (requiere RPC y ETH de prueba del usuario).
+
 ## 6. Pendientes y preguntas abiertas
 - Resuelto: entrega 2026-12-05; React + node:sqlite; IdP simulado; árbitro único; X = 0,3 ETH local.
 - [ ] Commit inicial (lo decide el usuario).
 - [ ] Sepolia (opcional): requiere RPC y clave de una cuenta de prueba del usuario.
 - [ ] Video demostrativo y presentación.
-- [ ] Actualizar docs/contratos/00-interfaces-compartidas.md: identidadHash ahora es HMAC-SHA256.
 - Mejoras bajas pendientes (QA vuelta 2): `demo:reset` falla si no existe backend/data o si el backend corre; el aviso de /api/salud no se limpia; redeploy en misma dirección puede no detectarse si la cadena alcanza el cursor.
 
 ## 7. Riesgos conocidos

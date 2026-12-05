@@ -56,12 +56,13 @@ export function crearIndexador({ db, chain, config, log = console }) {
   }
 
   function aplicarProyeccion(hv, bloque) {
-    db.prepare(`INSERT INTO hv_onchain (onchain_id, postulante, hash_documento, version, estado, estado_nombre, avales_validos, contratante, bloque)
-      VALUES (?,?,?,?,?,?,?,?,?)
+    db.prepare(`INSERT INTO hv_onchain (onchain_id, postulante, hash_documento, version, estado, estado_nombre, avales_validos, contratante, bloque, garantia_wei)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(onchain_id) DO UPDATE SET postulante=excluded.postulante, hash_documento=excluded.hash_documento,
         version=excluded.version, estado=excluded.estado, estado_nombre=excluded.estado_nombre,
-        avales_validos=excluded.avales_validos, contratante=excluded.contratante, bloque=excluded.bloque`)
-      .run(hv.onchainId, hv.postulante, hv.hashDocumento, hv.version, hv.estado, ESTADOS[hv.estado] ?? `Estado${hv.estado}`, hv.avalesValidos, hv.contratante, bloque);
+        avales_validos=excluded.avales_validos, contratante=excluded.contratante, bloque=excluded.bloque,
+        garantia_wei=excluded.garantia_wei`)
+      .run(hv.onchainId, hv.postulante, hv.hashDocumento, hv.version, hv.estado, ESTADOS[hv.estado] ?? `Estado${hv.estado}`, hv.avalesValidos, hv.contratante, bloque, hv.garantiaWei ?? '0');
   }
 
   // HojaVidaRegistrada: vincula hojas_vida.onchain_id (hash de alguna versión + dueño con esa wallet).
@@ -75,9 +76,19 @@ export function crearIndexador({ db, chain, config, log = console }) {
     if (fila) db.prepare('UPDATE hojas_vida SET onchain_id = ? WHERE id = ?').run(onchainId, fila.id);
   }
 
+  // Garantía en custodia = depósito del postulante + avales depositados (el contrato los pone en 0 al liberarlos).
+  async function leerGarantia(contrato, id, blockTag, h) {
+    let total = BigInt(h.deposito ?? 0);
+    if (typeof contrato.obtenerAvales === 'function') {
+      for (const a of await contrato.obtenerAvales(id, { blockTag })) total += BigInt(a.monto ?? 0);
+    }
+    return total.toString();
+  }
+
   async function leerHv(contrato, id, blockTag) {
     const h = await contrato.obtenerHojaVida(id, { blockTag });
     return {
+      garantiaWei: await leerGarantia(contrato, id, blockTag, h),
       onchainId: Number(h.id), postulante: low(h.postulante), hashDocumento: String(h.hashDocumento).toLowerCase(),
       version: Number(h.version), estado: Number(h.estado), avalesValidos: Number(h.avalesValidos),
       contratante: low(h.contratante) === CERO ? null : low(h.contratante),

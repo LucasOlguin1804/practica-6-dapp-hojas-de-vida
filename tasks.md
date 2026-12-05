@@ -23,6 +23,7 @@ Formato por tarea: plantilla issue-linear. Estados: Pendiente · En curso · En 
 | T-16 | Integración (sin Docker) + e2e + escenario 15 | 6 | Hecha |
 | T-17 | Deploy en Sepolia + evidencias | 7 | Pendiente (opcional, requiere RPC y ETH de prueba) |
 | T-18 | Informe, preguntas teóricas, análisis económico, video, presentación | 8 | Docs hechas; falta video y presentación |
+| T-19 | Completar requisitos: campos 6.2, documentos, filtros 6.5, escenario 15 | 6 | Hecha (QA aprobado) |
 
 ## Detalle
 
